@@ -3447,13 +3447,13 @@ async function printMemoHistory() {
   const mAr = {excellent:'ممتاز', very_good:'جيد جداً', good:'جيد', needs_review:'يراجع', weak:'ضعيف'};
 
   const rows = list.map((s, i) => {
-    const h = s.h, m = s.m;
+    const hr = s.h, m = s.m;
     const bg = i%2===0 ? '#fff' : '#f5f2ea';
 
-    const hCell = h
-      ? `${h.surah_from} (${h.ayah_from}) — ${h.surah_to} (${h.ayah_to})<br><small style="color:#999">${h.verses_count||0} آية | ${h.date}</small>`
+    const hCell = hr
+      ? `${hr.surah_from} (${hr.ayah_from}) — ${hr.surah_to} (${hr.ayah_to})<br><small style="color:#999">${hr.verses_count||0} آية | ${hr.date}</small>`
       : '—';
-    const hGrade = h ? (mAr[h.mastery] || '—') : '—';
+    const hGrade = hr ? (mAr[hr.mastery] || '—') : '—';
 
     const mCell = m
       ? `${m.surah_from} (${m.ayah_from}) — ${m.surah_to} (${m.ayah_to})<br><small style="color:#888;font-size:8px">${m.date}</small>`
@@ -5551,8 +5551,11 @@ async function sendAllTop3WA() {
 
 // ===================== تسجيل طالب جديد من ولي الأمر =====================
 let REG_LOGGED = false;
+let REG_FORM_HTML = null; // النسخة الأصلية للاستمارة، لأن رسالة النجاح تحل محلها
 function openReg(logged) {
   REG_LOGGED = !!logged;
+  const body = document.getElementById('rg-body');
+  if (REG_FORM_HTML === null) REG_FORM_HTML = body.innerHTML; else body.innerHTML = REG_FORM_HTML;
   ['rg-sname','rg-scivil','rg-sbirth','rg-area','rg-pname','rg-pphone','rg-pcivil','rg-ppass'].forEach(id => { const el=document.getElementById(id); if (el) el.value=''; });
   document.getElementById('rg-consent').checked = false;
   document.getElementById('rg-alert').innerHTML = '';
