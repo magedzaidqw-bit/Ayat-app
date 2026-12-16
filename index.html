@@ -862,6 +862,10 @@ async function doLogin() {
       return;
     }
     CU = data.user;
+    // دخل بالكلمة الأولى (رقمه المدني أو جواله): يختار كلمة جديدة قبل الدخول، والعلامة تُحفظ في الحساب حتى لا يتجاوزها بتحديث الصفحة
+    if (pass === email.split('@')[0]) {
+      try { const r = await sb.auth.updateUser({ data: { must_change_pass: true } }); if (r.data?.user) CU = r.data.user; } catch (e) {}
+    }
     await loadProfile();
   } catch(e) {
     showAlert('auth-alert','خطأ في الاتصال','err');
@@ -876,8 +880,62 @@ async function loadProfile() {
     const { data: np } = await sb.from('profiles').insert({ id: CU.id, full_name: CU.email.split('@')[0], role:'admin' }).select().single();
     CP = np;
   } else { CP = data; }
+  if (CU.user_metadata?.must_change_pass) { showForcePass(); return; }
   initApp();
   AcctGuard.mount(sb, CP, 'logoutbtn');
+}
+
+// شاشة إلزامية (مثل مركز التراث): لا يدخل البرنامج من دخل بكلمته الأولى قبل اختيار كلمة جديدة
+function showForcePass() {
+  document.getElementById('force-pass')?.remove();
+  const isParent = String(CU?.email || '').endsWith('@' + PHONE_DOMAIN);
+  const ov = document.createElement('div');
+  ov.id = 'force-pass';
+  ov.style.cssText = 'position:fixed;inset:0;background:#0d2818;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;direction:rtl';
+  ov.innerHTML = `<div class="modal" style="margin:auto"><div class="mh"><h3>🔑 اختر كلمة مرور جديدة</h3></div><div class="mb">
+    <p style="font-size:13px;line-height:1.8;margin-bottom:12px">${isParent
+      ? 'حفاظاً على بيانات ابنكم، غيّروا كلمة المرور الأولى قبل الدخول. احفظوها، وستدخلون بها مع رقم الجوال في المرات القادمة.'
+      : 'حفاظاً على بيانات الطلاب، غيّر كلمة المرور قبل الدخول، فالرقم المدني لا يصلح كلمة مرور. احفظ الكلمة الجديدة، وستدخل بها مع رقمك المدني في المرات القادمة.'}</p>
+    <div id="fp-alert"></div>
+    <div class="fg"><label>كلمة المرور الجديدة (8 خانات على الأقل)</label><input type="password" id="fp-pass" autocomplete="new-password"></div>
+    <div class="fg"><label>تأكيد كلمة المرور</label><input type="password" id="fp-pass2" autocomplete="new-password"></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:12px"><input type="checkbox" id="fp-show" style="width:auto"> إظهار كلمة المرور</label>
+    <button class="btn-pri" id="fp-save">حفظ والدخول</button>
+    <button class="btn btn-o btn-sm" id="fp-out" style="margin-top:10px;width:100%">تسجيل الخروج</button>
+  </div></div>`;
+  document.body.appendChild(ov);
+  document.getElementById('fp-show').onchange = e => ['fp-pass','fp-pass2'].forEach(id => document.getElementById(id).type = e.target.checked ? 'text' : 'password');
+  document.getElementById('fp-save').onclick = saveForcedPass;
+  document.getElementById('fp-out').onclick = async () => { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} location.reload(); };
+}
+
+function forcedPassProblem(p) {
+  const id = String(CU?.email || '').split('@')[0];
+  const western = p.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660));
+  if (p.length < 8) return 'كلمة المرور 8 خانات على الأقل';
+  if (/^(.)\1*$/.test(p)) return 'كلمة المرور ضعيفة جداً';
+  if (id && western.includes(id)) return 'لا تستخدم رقمك المدني أو جوالك في كلمة المرور';
+  return '';
+}
+
+async function saveForcedPass() {
+  const p1 = document.getElementById('fp-pass').value, p2 = document.getElementById('fp-pass2').value;
+  const bad = forcedPassProblem(p1) || (p1 !== p2 ? 'كلمتا المرور غير متطابقتين' : '');
+  if (bad) { showAlert('fp-alert', bad, 'err'); return; }
+  const btn = document.getElementById('fp-save'); btn.disabled = true;
+  try {
+    const { data, error } = await sb.auth.updateUser({ password: p1, data: { must_change_pass: false } });
+    if (error) {
+      const msg = (error.code === 'weak_password' || /weak|easy to guess/i.test(error.message || '')) ? 'كلمة المرور سهلة التخمين. اختر كلمة أقوى'
+        : (error.code === 'same_password' || /different from the old/i.test(error.message || '')) ? 'اختر كلمة مختلفة عن الحالية'
+        : 'تعذر حفظ كلمة المرور: ' + error.message;
+      showAlert('fp-alert', msg, 'err'); btn.disabled = false; return;
+    }
+    if (data?.user) CU = data.user;
+    document.getElementById('force-pass').remove();
+    initApp();
+    AcctGuard.mount(sb, CP, 'logoutbtn');
+  } catch (e) { showAlert('fp-alert', 'خطأ في الاتصال. حاول مرة أخرى', 'err'); btn.disabled = false; }
 }
 
 document.getElementById('logoutbtn').addEventListener('click', async () => {
