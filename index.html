@@ -22,10 +22,10 @@ window.sentryOnLoad = function () {
 };
 </script>
 <script src="https://js-de.sentry-cdn.com/dec1dfc364efd8ccad8e470affba335f.min.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js" integrity="sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo" crossorigin="anonymous"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@400;500;700;900&family=Scheherazade+New:wght@400;700&display=swap');
 :root {
@@ -674,7 +674,7 @@ tbody tr:hover { background:#fbfaf6; }
         <div style="text-align:center;margin:12px 0;color:var(--mid);font-size:12px">— أو أدخل بياناتك يدوياً —</div>
       </div>
       <div class="fg"><label>الرقم المدني</label><input type="text" id="lcivilid" placeholder="مثال: 290010112345" inputmode="numeric"></div>
-      <div class="fg"><label>كلمة المرور <span style="font-size:11px;color:var(--mid)">(اتركها فارغة للدخول برقمك المدني)</span></label><input type="password" id="lpass2" placeholder="اختياري — الرقم المدني افتراضياً"></div>
+      <div class="fg"><label>كلمة المرور <a href="activate.html" style="font-size:11px;color:var(--gd)">لدي كود تفعيل</a></label><input type="password" id="lpass2" placeholder="••••••••"></div>
     </div>
 
     <!-- Phone login (parent) -->
@@ -686,7 +686,7 @@ tbody tr:hover { background:#fbfaf6; }
     <!-- Civil ID login (student) -->
     <div id="login-student-form" style="display:none">
       <div class="fg"><label>الرقم المدني للطالب</label><input type="text" id="lstudent" placeholder="الرقم المدني" inputmode="numeric"></div>
-      <div class="fg"><label>كلمة المرور <span style="font-size:11px;color:var(--mid)">(اتركها فارغة للدخول برقمك المدني)</span></label><input type="password" id="lpass4" placeholder="••••••••"></div>
+      <div class="fg"><label>كلمة المرور <a href="activate.html" style="font-size:11px;color:var(--gd)">لدي كود تفعيل</a></label><input type="password" id="lpass4" placeholder="••••••••"></div>
     </div>
 
     <button class="btn-pri" id="lbtn">دخول</button>
@@ -774,6 +774,7 @@ tbody tr:hover { background:#fbfaf6; }
   </div>
 </div>
 
+<script src="account-guard.js?v=1"></script>
 <script>
 const SB_URL = 'https://oacichohyhrnilwtwunc.supabase.co';
 const SB_KEY = 'sb_publishable_5tBeX-CfzWJ317h347ykhg_f4zghWnp';
@@ -836,14 +837,13 @@ async function doLogin() {
     pass = document.getElementById('lpass2').value;
     if (!civilId) { showAlert('auth-alert','أدخل الرقم المدني','err'); btn.disabled=false; btn.textContent='دخول'; return; }
     email = civilId + '@' + CIVIL_DOMAIN;
-    // إذا لم تُدخل كلمة مرور، استخدم الرقم المدني افتراضياً
-    if (!pass) pass = civilId;
+    if (!pass) { showAlert('auth-alert','أدخل كلمة المرور. ليس لديك كلمة؟ اطلب كود تفعيل من الإدارة ثم اضغط «لدي كود تفعيل»','err'); btn.disabled=false; btn.textContent='دخول'; return; }
   } else if (authMode === 'student') {
     const sid = document.getElementById('lstudent').value.trim();
     pass = document.getElementById('lpass4').value;
     if (!sid) { showAlert('auth-alert','أدخل الرقم المدني','err'); btn.disabled=false; btn.textContent='دخول'; return; }
     email = sid + '@' + STUDENT_DOMAIN;
-    if (!pass) pass = sid;
+    if (!pass) { showAlert('auth-alert','أدخل كلمة المرور. ليس لديك كلمة؟ اطلب كود تفعيل من المحفظ ثم اضغط «لدي كود تفعيل»','err'); btn.disabled=false; btn.textContent='دخول'; return; }
   } else {
     const phone = document.getElementById('lphone').value.trim();
     pass = document.getElementById('lpass3').value;
@@ -870,12 +870,14 @@ async function doLogin() {
 }
 
 async function loadProfile() {
+  if (!(await AcctGuard.gate(sb, CU))) return;   // حساب غير مفعّل: شاشة التفعيل فقط (والخادم يحجب البيانات أصلاً)
   const { data } = await sb.from('profiles').select('*').eq('id', CU.id).single();
   if (!data) {
     const { data: np } = await sb.from('profiles').insert({ id: CU.id, full_name: CU.email.split('@')[0], role:'admin' }).select().single();
     CP = np;
   } else { CP = data; }
   initApp();
+  AcctGuard.mount(sb, CP, 'logoutbtn');
 }
 
 document.getElementById('logoutbtn').addEventListener('click', async () => {
@@ -1784,7 +1786,7 @@ function buildModals() {
         <option value="أخرى">أخرى</option>
       </select>
     </div>
-    <div class="fg"><label>كلمة مرور ولي الأمر <span style="font-size:11px;color:var(--gold)">(اتركه فارغاً لاستخدام رقم الجوال تلقائياً)</span></label><input type="password" id="s-parent-pass" placeholder="اختياري — رقم الجوال افتراضياً"></div>
+    <div class="fg" style="display:none"><input type="password" id="s-parent-pass" disabled></div><div style="font-size:12px;color:var(--mid);margin:-4px 0 8px">حساب ولي الأمر الجديد يُفعَّل بكود يسلَّم له من «🔑 أكواد التفعيل»؛ لا تُحدَّد له كلمة مرور هنا.</div>
     <div style="background:#e3f3e8;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#1d6b3a">
       💡 أدخل رقم جوال ولي الأمر لإنشاء حسابه تلقائياً — سيدخل برقم جواله وكلمة المرور
     </div>
@@ -2961,13 +2963,10 @@ async function createStudentAccount(s) {
   const iso = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'iso-student-' + Date.now() + Math.random() } });
   const email = sid + '@' + STUDENT_DOMAIN;
   let uid = null;
-  const { data: su, error: suErr } = await iso.auth.signUp({ email, password: sid });
+  // كلمة عشوائية لا يعرفها أحد؛ يفعّل الطالب حسابه بكود يسلّمه له المحفظ
+  const { data: su, error: suErr } = await iso.auth.signUp({ email, password: AcctGuard.randomPassword(), options: { data: { provisioned_by: 'staff' } } });
   if (!suErr && su?.user && su.user.identities && su.user.identities.length) uid = su.user.id;
-  if (!uid) {
-    const { data: si, error: siErr } = await iso.auth.signInWithPassword({ email, password: sid });
-    if (siErr || !si?.user) return { error: 'يوجد حساب بهذا الرقم المدني بكلمة مرور مختلفة' };
-    uid = si.user.id;
-  }
+  if (!uid) return { error: 'يوجد حساب بهذا الرقم المدني. أصدر له كود تفعيل من «🔑 أكواد التفعيل»' };
   const { error: pe } = await iso.from('profiles').insert({ id: uid, full_name: s.full_name, role: 'student', civil_id: sid });
   if (pe && !/duplicate|already/i.test(pe.message || '')) return { error: 'تعذر إنشاء ملف الطالب: ' + pe.message };
   const { error: le } = await sb.rpc('link_student_account', { p_student: s.id, p_user: uid });
@@ -2977,10 +2976,10 @@ async function createStudentAccount(s) {
 async function activateStudentLogin(id) {
   const s = (window._studentsCache||[]).find(x=>x.id===id);
   if (!s) return;
-  if (!confirm('تفعيل دخول الطالب «' + s.full_name + '»؟\n\nسيدخل من تبويب «طالب» برقمه المدني (' + s.civil_id + ') وكلمة المرور تكون رقمه المدني نفسه، ويستطيع تغييرها لاحقاً.')) return;
+  if (!confirm('تفعيل دخول الطالب «' + s.full_name + '»؟\n\nيُنشأ حسابه برقمه المدني (' + s.civil_id + ')، ثم تصدر له كود تفعيل من «🔑 أكواد التفعيل» وتسلّمه له، فيختار كلمته بنفسه.')) return;
   const r = await createStudentAccount(s);
   if (r.error) { alert('⚠️ ' + r.error); return; }
-  alert('✅ تم تفعيل دخول الطالب. يدخل من تبويب «طالب» برقمه المدني.');
+  alert('✅ أُنشئ حساب الطالب. أصدر له كود تفعيل من «🔑 أكواد التفعيل» وسلّمه له، فيفعّل حسابه من «لدي كود تفعيل».');
   loadStudents();
 }
 
@@ -3103,16 +3102,11 @@ async function ensureParentAccount(phone, pass, name, studentName) {
   // 2) إنشاء الحساب بعميل معزول (لا يمس جلسة المستخدم الحالي)
   const iso = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'iso-parent-' + Date.now() } });
   const email = phone + '@' + PHONE_DOMAIN;
-  const pw = pass || phone;
+  // كلمة عشوائية لا يعرفها أحد (ولا الموظف)؛ يفعّل ولي الأمر حسابه بكود يُسلَّم له
   let uid = null;
-  const { data: su, error: suErr } = await iso.auth.signUp({ email, password: pw });
+  const { data: su, error: suErr } = await iso.auth.signUp({ email, password: AcctGuard.randomPassword(), options: { data: { provisioned_by: 'staff' } } });
   if (!suErr && su?.user && su.user.identities && su.user.identities.length) uid = su.user.id;
-  if (!uid) {
-    // الحساب موجود بلا ملف (حالة قديمة): نحاول الدخول به لإكمال الملف
-    const { data: si, error: siErr } = await iso.auth.signInWithPassword({ email, password: pw });
-    if (siErr || !si?.user) return { error: 'يوجد حساب بهذا الرقم بكلمة مرور مختلفة. اطلب من المدير ربطه.' };
-    uid = si.user.id;
-  }
+  if (!uid) return { error: 'يوجد حساب بهذا الرقم. اطلب من المدير ربطه.' };
   const { error: pe } = await iso.from('profiles').insert({ id: uid, full_name: name || ('ولي أمر ' + studentName), role: 'parent', phone });
   if (pe && !/duplicate|already/i.test(pe.message || '')) return { error: 'تعذر إنشاء ملف ولي الأمر: ' + pe.message };
   return { id: uid };
@@ -5611,6 +5605,7 @@ async function submitReg() {
         uid = si.user.id;
       }
       pid = uid;
+      try { await client.rpc('account_self_registered'); } catch (e) {}   // حساب أنشأه صاحبه للتو بلا أبناء: مفعّل (الربط يمر بالإدارة)
       const { error: pe } = await client.from('profiles').insert({ id: uid, full_name: pname, role: 'parent', phone: pphone, civil_id: pcivil });
       if (pe && !/duplicate|already/i.test(pe.message || '')) throw new Error('تعذر إنشاء حساب ولي الأمر: ' + pe.message);
     }
