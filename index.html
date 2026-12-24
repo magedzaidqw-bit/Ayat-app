@@ -2807,16 +2807,7 @@ function calcTotalVerses() {
   const toSurah = SURAHS.find(s => s.name === st);
   if (!fromSurah || !toSurah) return;
   
-  let total = 0;
-  if (fromSurah.n === toSurah.n) {
-    total = at - af + 1;
-  } else {
-    total += fromSurah.v - af + 1;
-    for (let i = fromSurah.n + 1; i < toSurah.n; i++) {
-      total += SURAHS[i-1].v;
-    }
-    total += at;
-  }
+  const total = countVerses(sf, af, st, at);
   const el = document.getElementById('memo-v');
   if (el && total > 0) el.value = total;
 }
@@ -3801,10 +3792,7 @@ function calcBulkVerses() {
   const sf=document.getElementById('bulk-sf')?.value, af=document.getElementById('bulk-af')?.value;
   const st=document.getElementById('bulk-st')?.value, at=document.getElementById('bulk-at')?.value;
   if (sf&&af&&st&&at) {
-    const si=SURAHS.findIndex(s=>s.name===sf), ei=SURAHS.findIndex(s=>s.name===st);
-    if (si<0||ei<0) return;
-    let total = si===ei ? Math.max(0,parseInt(at)-parseInt(af)+1) : SURAHS[si].v-parseInt(af)+1;
-    if (si!==ei) { for(let i=si+1;i<ei;i++) total+=SURAHS[i].v; total+=parseInt(at); }
+    const total = countVerses(sf, parseInt(af), st, parseInt(at));
     document.getElementById('bulk-v').value = total;
   }
 }
@@ -4299,17 +4287,26 @@ function renderMemoMobile(combined) {
 async function delMemoLog(tbl, id) { if(!confirm('حذف هذا السجل؟'))return; const { error } = await sb.from(tbl).delete().eq('id',id); if (error) { alert('❌ لم يُحذف السجل: ' + error.message); return; } loadMemo(); }
 
 let _editMemoTbl = null, _editMemoId = null;
+// مقاطع المدى سورةً سورة [رقم السورة، من، إلى]. يصح في الاتجاهين: نحو الناس، ومن الناس نحو البقرة
+function verseSegments(sf, af, st, at) {
+  const a = SURAHS.find(s => s.name === sf), b = SURAHS.find(s => s.name === st);
+  if (!a || !b || !af || !at) return [];
+  if (a.n === b.n) return at >= af ? [[a.n, af, at]] : [];
+  const segs = [[a.n, af, a.v]], step = b.n > a.n ? 1 : -1;
+  for (let n = a.n + step; n !== b.n; n += step) segs.push([n, 1, SURAHS[n-1].v]);
+  segs.push([b.n, 1, at]);
+  return segs;
+}
+function countVerses(sf, af, st, at) {
+  return verseSegments(sf, af, st, at).reduce((t, [, x, y]) => t + y - x + 1, 0);
+}
 // عدد الآيات الفعلية (بدون تكرار): إذا سُجّل المقطع نفسه عدة مرات لا يُحسب إلا مرة واحدة
 function uniqueVerses(recs) {
   const seen = new Set(); let extra = 0;
   (recs||[]).forEach(m => {
-    const a = SURAHS.find(x => x.name === m.surah_from), b = SURAHS.find(x => x.name === m.surah_to);
-    if (!a || !b || !m.ayah_from || !m.ayah_to || b.n < a.n || (a.n === b.n && m.ayah_to < m.ayah_from)) { extra += (m.verses_count||0); return; }
-    for (let n = a.n; n <= b.n; n++) {
-      const st = n === a.n ? m.ayah_from : 1;
-      const en = n === b.n ? m.ayah_to : SURAHS[n-1].v;
-      for (let k = st; k <= en; k++) seen.add(n + ':' + k);
-    }
+    const segs = verseSegments(m.surah_from, m.ayah_from, m.surah_to, m.ayah_to);
+    if (!segs.length) { extra += (m.verses_count||0); return; }
+    segs.forEach(([n, x, y]) => { for (let k = x; k <= y; k++) seen.add(n + ':' + k); });
   });
   return seen.size + extra;
 }
@@ -4324,14 +4321,6 @@ function attRateOf(present, absent) {
   return present + absent > 0 ? Math.round(present / (present + absent) * 100) : null;
 }
 const attPct = rate => rate == null ? '—' : rate + '%';
-function countVerses(sf, af, st, at) {
-  const a = SURAHS.find(s => s.name === sf), b = SURAHS.find(s => s.name === st);
-  if (!a || !b || !af || !at) return 0;
-  if (a.n === b.n) return at - af + 1;
-  let t = a.v - af + 1;
-  for (let i = a.n + 1; i < b.n; i++) t += SURAHS[i-1].v;
-  return t + at;
-}
 function editMemoFillVerses(verseId, surahId, selected) {
   const sSel = document.getElementById(surahId), vSel = document.getElementById(verseId);
   const max = parseInt(sSel.options[sSel.selectedIndex]?.dataset?.verses) || 0;
@@ -4369,9 +4358,11 @@ async function saveEditMemo() {
   const af = parseInt(v('edit-memo-af')) || 0, at = parseInt(v('edit-memo-at')) || 0;
   if (!date || !sf || !st || !af || !at) { alert('أكمل التاريخ والسور والآيات'); return; }
   if (date > today()) { alert('⛔ لا يمكن اختيار تاريخ في المستقبل. تأكد من اليوم والشهر.'); return; }
+  const _editN = countVerses(sf, af, st, at);
+  if (_editN <= 0) { alert('⛔ ترتيب الآيات غير صحيح: بداية المقطع يجب أن تسبق نهايته (من ' + sf + ' آية ' + af + ' إلى ' + st + ' آية ' + at + ').\nلم يُحفظ التعديل. راجع السورة والآية.'); return; }
   const upd = { date, surah_from: sf, ayah_from: af, surah_to: st, ayah_to: at,
     mastery: document.getElementById('edit-memo-mastery').value, notes: document.getElementById('edit-memo-notes').value };
-  if (_editMemoTbl === 'memorization_log') upd.verses_count = countVerses(sf, af, st, at);
+  if (_editMemoTbl === 'memorization_log') upd.verses_count = _editN;
   const { error } = await sb.from(_editMemoTbl).update(upd).eq('id', _editMemoId);
   if (error) { alert('❌ لم يُحفظ التعديل: ' + error.message); return; }
   closeM('m-edit-memo');
