@@ -10,7 +10,7 @@ try {
     create table memorization_log(id uuid primary key default gen_random_uuid(), student_id uuid, date date, surah_from text, ayah_from int, surah_to text, ayah_to int, verses_count int);
     alter table students enable row level security; create policy own on students using (parent_id = auth.uid()); grant select, insert, update on students, points_log to authenticated; create policy upd on students for update using (true);
     insert into circles values (u(1)),(u(2));`);
-  db.sql(read('db/2026-12-23-points-and-heroes.sql')); db.sql(read('db/2026-12-23-donate-page-verses.sql'));
+  db.sql(read('db/2026-12-23-points-and-heroes.sql')); db.sql(read('db/2026-12-23-donate-page-verses.sql')); db.sql(read('db/2026-12-25-donate-page-descending.sql'));
   db.sql(`insert into students(id,full_name,circle_id,parent_id,user_id) values (u(11),'أ',u(1),u(21),u(31)),(u(12),'ب',u(1),u(22),null),(u(13),'ج',u(1),u(23),null),(u(14),'د',u(1),u(24),null),(u(15),'هـ',u(1),u(25),null),(u(16),'و',u(2),u(26),null),(u(17),'ز',null,u(27),null)`);
   const pts = n => +db.sql(`select total_points from students where id=u(${n})`);
 

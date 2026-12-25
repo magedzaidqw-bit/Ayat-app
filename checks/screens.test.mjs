@@ -122,17 +122,30 @@ await known('فرسان الحلقة للمحفظ والتقرير الأسبو�
 // ===== التسجيل نفسه: العدد المخزَّن =====
 const form = (e, o) => { for (const [k, v] of Object.entries(o)) e.el(k).value = String(v); };
 const memoForm = { 'memo-type': 'hifz', 'memo-student': 's1', 'memo-date': '2026-12-16', 'memo-m': 'excellent' };
-await known('التسجيل الفردي: من سورة إلى سورة قبلها (الفيل إلى التكاثر) يُخزَّن 13 آية بدل 25', async () => {
+await ok('التسجيل الفردي: من سورة إلى سورة قبلها (الفيل إلى التكاثر) 25 آية', async () => {
   const e = boot({ db: data() }); form(e, { ...memoForm, 'memo-sf': 'الفيل', 'memo-af': 1, 'memo-st': 'التكاثر', 'memo-at': 8 }); await e.ev('saveMemo()');
   assert.equal(e.writes().find(w => w.table === 'memorization_log').payload.verses_count, 25);
+});
+await ok('التسجيل الفردي: العدد المعروض أثناء الإدخال يساوي المحفوظ', () => {
+  const e = boot(); form(e, { 'memo-sf': 'الفيل', 'memo-af': 1, 'memo-st': 'التكاثر', 'memo-at': 8 }); e.ev('calcTotalVerses()'); assert.equal(+e.el('memo-v').value, 25);
+});
+await ok('التسجيل الجماعي: من سورة إلى سورة قبلها، المعروض والمحفوظ 25 آية', async () => {
+  const e = boot({ db: data() }); form(e, { 'bulk-date': '2026-12-16', 'bulk-sf': 'الفيل', 'bulk-af': 1, 'bulk-st': 'التكاثر', 'bulk-at': 8, 'bulk-m': 'good' });
+  e.ev('calcBulkVerses()'); assert.equal(+e.el('bulk-v').value, 25);
 });
 await ok('التسجيل الفردي: المدى المقلوب داخل السورة مرفوض ولا يُحفظ', async () => {
   const e = boot({ db: data() }); form(e, { ...memoForm, 'memo-sf': 'البقرة', 'memo-af': 30, 'memo-st': 'البقرة', 'memo-at': 21 }); await e.ev('saveMemo()');
   assert.equal(e.writes().length, 0); assert.match(e.alerts[0], /ترتيب الآيات غير صحيح/);
 });
-const edit = async () => { const e = boot({ db: data() }); const id = e.db.memorization_log[0].id; e.ev(`_editMemoTbl='memorization_log';_editMemoId='${id}'`);
-  form(e, { 'edit-memo-date': '2026-12-10', 'edit-memo-sf': 'البقرة', 'edit-memo-af': 30, 'edit-memo-st': 'البقرة', 'edit-memo-at': 21, 'edit-memo-mastery': 'good' }); await e.ev('saveEditMemo()'); return e; };
-await known('تعديل السجل: المدى المقلوب يُحفظ بعدد سالب فيُنقص مجموع الطالب', async () => { const w = (await edit()).writes()[0]; assert.ok(!w || w.payload.verses_count >= 0); });
+const edit = async (tbl = 'memorization_log', o = {}) => { const e = boot({ db: data() }); const id = e.db[tbl][0].id; e.ev(`_editMemoTbl='${tbl}';_editMemoId='${id}'`);
+  form(e, { 'edit-memo-date': '2026-12-10', 'edit-memo-sf': 'البقرة', 'edit-memo-af': 30, 'edit-memo-st': 'البقرة', 'edit-memo-at': 21, 'edit-memo-mastery': 'good', ...o }); await e.ev('saveEditMemo()'); return e; };
+await ok('تعديل السجل: المدى المقلوب مرفوض برسالة ولا يُحفظ، في الحفظ والمراجعة', async () => {
+  for (const tbl of ['memorization_log', 'review_log']) { const e = await edit(tbl); assert.equal(e.writes().length, 0, tbl); assert.match(e.alerts[0], /ترتيب الآيات غير صحيح/); }
+});
+await ok('تعديل السجل: المدى الصحيح يُحفظ بعدده، في الاتجاهين', async () => {
+  assert.equal((await edit('memorization_log', { 'edit-memo-at': 35 })).writes()[0].payload.verses_count, 6);
+  assert.equal((await edit('memorization_log', { 'edit-memo-sf': 'الفيل', 'edit-memo-af': 1, 'edit-memo-st': 'التكاثر', 'edit-memo-at': 8 })).writes()[0].payload.verses_count, 25);
+});
 await ok('التسجيل السريع: المقاطع سورةً سورة صحيحة في الاتجاهين، والمدى الخاطئ مرفوض', () => {
   const e = boot(); const n = (...a) => J(e.ev(`qkSegments(${a.map(x => JSON.stringify(x)).join(',')})`) || []).reduce((t, x) => t + x.t - x.f + 1, 0);
   for (const r of [['النبأ', 5, 'عبس', 10], ['الملك', 3, 'الملك', 9]]) assert.equal(n(...r), e.ev(`countVerses(${r.map(x => JSON.stringify(x)).join(',')})`));
