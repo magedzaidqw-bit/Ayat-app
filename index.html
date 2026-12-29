@@ -2645,9 +2645,21 @@ async function editSupCircles(supId, supName) {
 }
 
 async function saveSupCircles(supId) {
-  const circleIds = Array.from(document.querySelectorAll('#sup-circles-checks input:checked')).map(o => o.value);
-  await sb.from('supervisor_circles').delete().eq('supervisor_id', supId);
-  if (circleIds.length) await sb.from('supervisor_circles').insert(circleIds.map(cid => ({ supervisor_id: supId, circle_id: cid })));
+  // مربعات الحلقات فقط (.sc-c): مربع «كل الحلقات» للمركز بلا قيمة، وكان يُرسَل كرقم حلقة فيفشل الحفظ
+  const circleIds = Array.from(document.querySelectorAll('#sup-circles-checks input.sc-c:checked')).map(o => o.value);
+  // نضيف الجديد أولاً ثم نحذف الملغى: إن فشلت خطوة لا يبقى المشرف بلا حلقات
+  const { data: cur, error: e0 } = await sb.from('supervisor_circles').select('circle_id').eq('supervisor_id', supId);
+  if (e0) { alert('⚠️ تعذر حفظ الحلقات: ' + e0.message); return; }
+  const have = (cur || []).map(l => l.circle_id);
+  const add = circleIds.filter(id => !have.includes(id)), del = have.filter(id => !circleIds.includes(id));
+  if (add.length) {
+    const { error } = await sb.from('supervisor_circles').insert(add.map(cid => ({ supervisor_id: supId, circle_id: cid })));
+    if (error) { alert('⚠️ تعذر حفظ الحلقات، ولم يتغير شيء: ' + error.message); return; }
+  }
+  if (del.length) {
+    const { error } = await sb.from('supervisor_circles').delete().eq('supervisor_id', supId).in('circle_id', del);
+    if (error) { alert('⚠️ أُضيفت الحلقات الجديدة وتعذر حذف الملغاة: ' + error.message); loadSupervisors(); return; }
+  }
   closeM('m-sup-circles');
   alert('✅ تم تحديث الحلقات');
   loadSupervisors();
