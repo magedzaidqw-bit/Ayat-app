@@ -2521,7 +2521,7 @@ async function loadTeachers() {
     const photo = `<div class="avatar-placeholder">${svgAvatar(24)}</div>`;
     rows += `<tr><td style="color:var(--mid);font-weight:700">${rowNum++}</td><td>${photo}</td><td><strong>${h(t.full_name)}</strong></td><td>${t.civil_id||'—'}</td><td>${t.phone||'—'}</td><td><span class="badge be">حساب نشط</span></td>
       <td>${avg!==null?`<div style="display:flex;align-items:center;gap:6px"><strong style="min-width:45px;font-size:12px">${avg}/60</strong><div style="flex:1;background:#eee;border-radius:4px;height:6px;max-width:80px"><div style="background:#1d6b3a;border-radius:4px;height:6px;width:${Math.round(avg/60*100)}%"></div></div></div>`:'لم يُقيَّم'}</td>
-      <td><button class="btn btn-gold btn-sm" onclick="openEvalFor('${t.id}')">تقييم</button> <button class="btn btn-o btn-sm" onclick="editProfile('${t.id}','${esc(t.full_name)}','${esc(t.phone||'')}','teacher')">✏️</button> <button class="btn btn-r btn-sm" onclick="delTeacher('${t.id}')">حذف</button></td></tr>`;
+      <td><button class="btn btn-gold btn-sm" onclick="openEvalFor('${t.id}')">تقييم</button> <button class="btn btn-o btn-sm" onclick="editProfile('${t.id}','${esc(t.full_name)}','${esc(t.phone||'')}','teacher')">✏️</button> ${staffResetBtn(t.id)} <button class="btn btn-r btn-sm" onclick="delTeacher('${t.id}')">حذف</button></td></tr>`;
   });
 
   // Second: teachers from circles who don't have profiles yet
@@ -2553,7 +2553,7 @@ async function loadTeachers() {
           <div class="mobile-card-actions">
             <button class="btn btn-gold btn-sm" onclick="openEvalFor('${r.id}')">تقييم</button>
             <button class="btn btn-o btn-sm" onclick="editProfile('${r.id}','${esc(r.full_name)}','${esc(r.phone||'')}','teacher')">✏️</button>
-            <button class="btn btn-r btn-sm" onclick="delTeacher('${r.id}')">حذف</button>
+            ${staffResetBtn(r.id)} <button class="btn btn-r btn-sm" onclick="delTeacher('${r.id}')">حذف</button>
           </div>
         </div>`).join('') + circleNames.filter(n=>!profileIds.has(n)).map(name => `
         <div class="mobile-card">
@@ -2602,7 +2602,7 @@ async function loadSupervisors() {
   const { data: links } = await sb.from('supervisor_circles').select('supervisor_id,circles(name)');
   const circlesBySup = {}; links?.forEach(l=>{ if(!circlesBySup[l.supervisor_id]) circlesBySup[l.supervisor_id]=[]; circlesBySup[l.supervisor_id].push(l.circles?.name); });
   const b = document.getElementById('supervisors-body');
-  b.innerHTML = data?.length ? data.map((s,i)=>`<tr><td style="color:var(--mid);font-weight:700">${i+1}</td><td><strong>${h(s.full_name)}</strong></td><td>${s.civil_id||'—'}</td><td>${s.phone||'—'}</td><td>${(circlesBySup[s.id]||[]).length ? (circlesBySup[s.id]||[]).join('<br>') : '—'}</td><td><button class="btn btn-o btn-sm" onclick="editProfile('${s.id}','${esc(s.full_name)}','${esc(s.phone||'')}','supervisor')">✏️</button> <button class="btn btn-g btn-sm" onclick="editSupCircles('${s.id}','${esc(s.full_name)}')">🔗 حلقاته</button> <button class="btn btn-r btn-sm" onclick="delSupervisor('${s.id}')">حذف</button></td></tr>`).join('') : emptyRow(6,'لا يوجد مشرفون بعد');
+  b.innerHTML = data?.length ? data.map((s,i)=>`<tr><td style="color:var(--mid);font-weight:700">${i+1}</td><td><strong>${h(s.full_name)}</strong></td><td>${s.civil_id||'—'}</td><td>${s.phone||'—'}</td><td>${(circlesBySup[s.id]||[]).length ? (circlesBySup[s.id]||[]).join('<br>') : '—'}</td><td><button class="btn btn-o btn-sm" onclick="editProfile('${s.id}','${esc(s.full_name)}','${esc(s.phone||'')}','supervisor')">✏️</button> <button class="btn btn-g btn-sm" onclick="editSupCircles('${s.id}','${esc(s.full_name)}')">🔗 حلقاته</button> ${staffResetBtn(s.id)} <button class="btn btn-r btn-sm" onclick="delSupervisor('${s.id}')">حذف</button></td></tr>`).join('') : emptyRow(6,'لا يوجد مشرفون بعد');
 }
 async function saveSupervisor() {
   const name=v('sv-name'), civilId=v('sv-civilid'), pass=v('sv-pass'), phone=v('sv-phone');
@@ -2620,6 +2620,27 @@ async function saveSupervisor() {
   closeM('m-supervisor');
   alert('✅ تم إنشاء حساب المشرف.');
   setTimeout(loadSupervisors, 500);
+}
+// للمدير (مثل مركز التراث): محفظ أو مشرف نسي كلمة مروره. تعود إلى الرقم المدني، ويُلزم بتغييرها عند دخوله
+function staffResetBtn(id) {
+  return CP.role === 'admin' ? `<button class="btn btn-o btn-sm" title="إعادة كلمة المرور" onclick="resetStaffPass('${id}', this)">🔑</button>` : '';
+}
+async function resetStaffPass(id, btn) {
+  if (CP.role !== 'admin') return;
+  const { data: p, error: pErr } = await sb.from('profiles').select('full_name,civil_id,role').eq('id', id).maybeSingle();
+  if (pErr || !p || !['teacher','supervisor'].includes(p.role)) { alert('⚠️ تعذر قراءة بيانات الحساب'); return; }
+  const civil = String(p.civil_id || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, '');
+  if (civil.length < 6) { alert('⚠️ الرقم المدني غير مسجّل لهذا الحساب'); return; }
+  if (!confirm(`إعادة كلمة مرور «${p.full_name}» إلى رقمه المدني؟\nسيُطلب منه اختيار كلمة جديدة عند دخوله.`)) return;
+  btn.disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke('admin-reset-password', { body: { user_id: id, new_password: civil } });
+    let msg = data?.error || error?.message || '';
+    if (error) { try { const j = await error.context.json(); if (j?.error) msg = j.error; } catch (e) {} }
+    if (msg) alert('❌ لم تتم الإعادة: ' + (/weak|easy to guess/i.test(msg) ? 'النظام يرفض هذه الكلمة لأنها سهلة التخمين' : msg));
+    else alert('✅ تمت الإعادة. يدخل برقمه المدني، ثم يختار كلمة جديدة.');
+  } catch (e) { alert('❌ خطأ في الاتصال'); }
+  btn.disabled = false;
 }
 async function delSupervisor(id) { if(!confirm('حذف هذا المشرف؟'))return; await sb.from('profiles').delete().eq('id',id); loadSupervisors(); }
 
