@@ -674,7 +674,7 @@ tbody tr:hover { background:#fbfaf6; }
         <div style="text-align:center;margin:12px 0;color:var(--mid);font-size:12px">— أو أدخل بياناتك يدوياً —</div>
       </div>
       <div class="fg"><label>الرقم المدني</label><input type="text" id="lcivilid" placeholder="مثال: 290010112345" inputmode="numeric"></div>
-      <div class="fg"><label>كلمة المرور <a href="activate.html" style="font-size:11px;color:var(--gd)">لدي كود تفعيل</a></label><input type="password" id="lpass2" placeholder="••••••••"></div>
+      <div class="fg"><label>كلمة المرور</label><input type="password" id="lpass2" placeholder="••••••••"><a href="activate.html" style="display:block;margin-top:6px;font-size:12px;color:var(--gd)">نسيت كلمة المرور أو لم تستلمها؟ ادخل بكود التفعيل</a></div>
     </div>
 
     <!-- Phone login (parent) -->
@@ -686,7 +686,7 @@ tbody tr:hover { background:#fbfaf6; }
     <!-- Civil ID login (student) -->
     <div id="login-student-form" style="display:none">
       <div class="fg"><label>الرقم المدني للطالب</label><input type="text" id="lstudent" placeholder="الرقم المدني" inputmode="numeric"></div>
-      <div class="fg"><label>كلمة المرور <a href="activate.html" style="font-size:11px;color:var(--gd)">لدي كود تفعيل</a></label><input type="password" id="lpass4" placeholder="••••••••"></div>
+      <div class="fg"><label>كلمة المرور</label><input type="password" id="lpass4" placeholder="••••••••"><a href="activate.html" style="display:block;margin-top:6px;font-size:12px;color:var(--gd)">نسيت كلمة المرور أو لم تستلمها؟ ادخل بكود التفعيل</a></div>
     </div>
 
     <button class="btn-pri" id="lbtn">دخول</button>
@@ -856,7 +856,7 @@ async function doLogin() {
   try {
     const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
     if (error) {
-      const msgMap = { teacher:'الرقم المدني غير صحيح، أو تواصل مع المدير لتفعيل حسابك', parent:'رقم الجوال أو كلمة المرور غير صحيحة', student:'الرقم المدني غير صحيح، أو لم يُفعَّل دخولك بعد. اطلب من المحفظ تفعيله' };
+      const msgMap = { teacher:'الرقم المدني أو كلمة المرور غير صحيحة. إن نسيت كلمة المرور فاطلب كود تفعيل من الإدارة', parent:'رقم الجوال أو كلمة المرور غير صحيحة', student:'الرقم المدني غير صحيح، أو لم يُفعَّل دخولك بعد. اطلب من المحفظ تفعيله' };
       showAlert('auth-alert', msgMap[authMode] || ('خطأ: ' + error.message), 'err');
       btn.disabled = false; btn.textContent = 'دخول';
       return;
